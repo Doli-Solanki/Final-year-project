@@ -11,6 +11,7 @@ import ComplaintForm from './components/complaints/ComplaintForm';
 import AdminDashboard from './components/admin/AdminDashboard';
 import AllComplaintsList from './components/admin/AllComplaintsList';
 import ManageUsers from './components/admin/ManageUsers';
+import Profile from './components/shared/Profile';
 import { useAuth } from './contexts/AuthContext';
 
 function App() {
@@ -139,6 +140,12 @@ function App() {
                 </div>
               </ProtectedRoute>
             } 
+          />
+
+          {/* Profile - All roles */}
+          <Route 
+            path="/profile" 
+            element={<Profile />} 
           />
           
           {/* Default redirect based on role */}

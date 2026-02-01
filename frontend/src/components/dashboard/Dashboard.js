@@ -4,6 +4,7 @@ import { toast } from 'react-toastify';
 import { useAuth } from '../../contexts/AuthContext';
 import complaintService from '../../services/complaintService';
 import LoadingSpinner from '../shared/LoadingSpinner';
+import ComplaintDetailsModal from '../shared/ComplaintDetailsModal';
 
 const Dashboard = () => {
   const { user } = useAuth();
@@ -16,6 +17,8 @@ const Dashboard = () => {
   });
   const [recentComplaints, setRecentComplaints] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [showViewModal, setShowViewModal] = useState(false);
+  const [complaintToView, setComplaintToView] = useState(null);
 
   useEffect(() => {
     fetchDashboardData();
@@ -23,21 +26,19 @@ const Dashboard = () => {
 
   const fetchDashboardData = async () => {
     try {
-      const response = await complaintService.getComplaints();
-      
-      if (response.data.success) {
-        const complaints = response.data.complaints;
-        
-        const newStats = {
-          total: complaints.length,
-          pending: complaints.filter(c => c.status === 'pending').length,
-          in_progress: complaints.filter(c => c.status === 'in_progress').length,
-          resolved: complaints.filter(c => c.status === 'resolved').length,
-          closed: complaints.filter(c => c.status === 'closed').length
-        };
-        
-        setStats(newStats);
-        setRecentComplaints(complaints.slice(0, 5));
+      const [statsRes, recentRes] = await Promise.all([
+        complaintService.getComplaintStats(),
+        complaintService.getComplaints({}, { page: 1, per_page: 5 })
+      ]);
+
+      if (statsRes.data.success) {
+        setStats(statsRes.data.stats);
+      }
+      if (recentRes.data.success) {
+        setRecentComplaints(recentRes.data.complaints);
+      }
+      if (!statsRes.data.success && !recentRes.data.success) {
+        toast.error('Failed to load dashboard data');
       }
     } catch (error) {
       toast.error('Failed to load dashboard data');
@@ -134,6 +135,7 @@ const Dashboard = () => {
                 <table className="table">
                   <thead>
                     <tr>
+                      <th>Sr.</th>
                       <th>Title</th>
                       <th>Category</th>
                       <th>Status</th>
@@ -143,8 +145,12 @@ const Dashboard = () => {
                     </tr>
                   </thead>
                   <tbody>
-                    {recentComplaints.map((complaint) => (
+                    {recentComplaints.map((complaint,index) => (
                       <tr key={complaint.id}>
+                         <td>
+                          <small className="text-muted">{index+1}</small>
+                          {/* #{complaint.id} */}
+                        </td>
                         <td>
                           <div>
                             <div className="fw-medium">{complaint.title}</div>
@@ -177,12 +183,16 @@ const Dashboard = () => {
                           </div>
                         </td>
                         <td>
-                          <Link
-                            to="/complaints"
+                          <button
+                            type="button"
                             className="btn btn-outline-primary btn-sm"
+                            onClick={() => {
+                              setComplaintToView(complaint);
+                              setShowViewModal(true);
+                            }}
                           >
                             View
-                          </Link>
+                          </button>
                         </td>
                       </tr>
                     ))}
@@ -193,6 +203,12 @@ const Dashboard = () => {
           )}
         </div>
       </div>
+
+      <ComplaintDetailsModal
+        show={showViewModal}
+        onHide={() => setShowViewModal(false)}
+        complaint={complaintToView}
+      />
     </div>
   );
 };

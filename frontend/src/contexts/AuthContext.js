@@ -17,40 +17,44 @@ export const AuthProvider = ({ children }) => {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const initializeAuth = () => {
+    const initializeAuth = async () => {
       const token = localStorage.getItem('token');
       
-      if (token) {
+      if (!token) {
+        setLoading(false);
+        return;
+      }
+
+      try {
+        const decodedToken = jwtDecode(token);
+        
+        // Check if token is expired
+        if (decodedToken.exp * 1000 < Date.now()) {
+          localStorage.removeItem('token');
+          setUser(null);
+          setLoading(false);
+          return;
+        }
+
+        // Get user profile to ensure token is still valid (wait before setting loading false)
         try {
-          const decodedToken = jwtDecode(token);
-          
-          // Check if token is expired
-          if (decodedToken.exp * 1000 < Date.now()) {
+          const response = await authService.getProfile();
+          if (response.data.success) {
+            setUser(response.data.user);
+          } else {
             localStorage.removeItem('token');
             setUser(null);
-          } else {
-            // Get user profile to ensure token is still valid
-            authService.getProfile()
-              .then(response => {
-                if (response.data.success) {
-                  setUser(response.data.user);
-                } else {
-                  localStorage.removeItem('token');
-                  setUser(null);
-                }
-              })
-              .catch(() => {
-                localStorage.removeItem('token');
-                setUser(null);
-              });
           }
-        } catch (error) {
+        } catch {
           localStorage.removeItem('token');
           setUser(null);
         }
+      } catch {
+        localStorage.removeItem('token');
+        setUser(null);
+      } finally {
+        setLoading(false);
       }
-      
-      setLoading(false);
     };
 
     initializeAuth();
@@ -64,7 +68,7 @@ export const AuthProvider = ({ children }) => {
         const { token, user: userData } = response.data;
         localStorage.setItem('token', token);
         setUser(userData);
-        return { success: true };
+        return { success: true, user: userData };
       } else {
         return { 
           success: false, 
@@ -87,7 +91,7 @@ export const AuthProvider = ({ children }) => {
         const { token, user: userData } = response.data;
         localStorage.setItem('token', token);
         setUser(userData);
-        return { success: true };
+        return { success: true, user: userData };
       } else {
         return { 
           success: false, 
@@ -105,6 +109,10 @@ export const AuthProvider = ({ children }) => {
   const logout = () => {
     localStorage.removeItem('token');
     setUser(null);
+  };
+
+  const updateUser = (userData) => {
+    setUser(userData);
   };
 
   const isAdmin = () => {
@@ -145,6 +153,7 @@ export const AuthProvider = ({ children }) => {
     login,
     register,
     logout,
+    updateUser,
     isAdmin,
     isStaff,
     isUser,

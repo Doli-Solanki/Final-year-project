@@ -145,9 +145,21 @@ const Sidebar = () => {
         )}
       </div>
 
+      {/* Profile - Common for all roles */}
+      <div className="nav-section">
+        <div className="nav-section-title">Account</div>
+        <Link 
+          to="/profile" 
+          className={`nav-item ${isActive('/profile') ? 'active' : ''}`}
+        >
+          <i className="fas fa-user"></i>
+          Profile
+        </Link>
+      </div>
+
       {/* User Menu */}
       <div className="user-menu">
-        <div className="user-info">
+        <Link to="/profile" className="user-info">
           <div className="user-avatar">
             {user.name.charAt(0).toUpperCase()}
           </div>
@@ -155,7 +167,7 @@ const Sidebar = () => {
             <div className="user-name">{user.name}</div>
             <div className="user-role">{getRoleDisplayName(user.role)}</div>
           </div>
-        </div>
+        </Link>
         <button 
           onClick={handleLogout}
           className="btn btn-outline-primary btn-sm"

@@ -3,6 +3,7 @@ import { Card, Button, Table, Badge, Form, Row, Col, Modal, Alert, Pagination } 
 import { toast } from 'react-toastify';
 import adminService from '../../services/adminService';
 import LoadingSpinner from '../shared/LoadingSpinner';
+import ComplaintDetailsModal from '../shared/ComplaintDetailsModal';
 
 const AllComplaintsList = () => {
   const [complaints, setComplaints] = useState([]);
@@ -22,6 +23,8 @@ const AllComplaintsList = () => {
   const [selectedComplaint, setSelectedComplaint] = useState(null);
   const [newStatus, setNewStatus] = useState('');
   const [statusUpdateLoading, setStatusUpdateLoading] = useState(false);
+  const [showViewModal, setShowViewModal] = useState(false);
+  const [complaintToView, setComplaintToView] = useState(null);
 
   const categories = [
     'technical',
@@ -41,7 +44,8 @@ const AllComplaintsList = () => {
 
   useEffect(() => {
     fetchComplaints();
-  }, [filters, pagination.page]);
+  }, [filters, pagination.page, pagination.per_page]);
+
 
   const fetchComplaints = async () => {
     try {
@@ -90,6 +94,11 @@ const AllComplaintsList = () => {
     setSelectedComplaint(complaint);
     setNewStatus(complaint.status);
     setShowStatusModal(true);
+  };
+
+  const handleViewClick = (complaint) => {
+    setComplaintToView(complaint);
+    setShowViewModal(true);
   };
 
   const handleStatusUpdate = async () => {
@@ -150,8 +159,8 @@ const AllComplaintsList = () => {
   }
 
   return (
-    <div>
-      <div className="d-flex justify-content-between align-items-center mb-4">
+    <div className="all-complaints-fixed-layout">
+      <div className="d-flex justify-content-between align-items-center mb-4 all-complaints-header">
         <h1>All Complaints Management</h1>
         <div className="d-flex gap-2">
           <Button variant="outline-primary" onClick={fetchComplaints}>
@@ -161,7 +170,7 @@ const AllComplaintsList = () => {
       </div>
 
       {/* Filters */}
-      <Card className="mb-4">
+      <Card className="mb-4 all-complaints-filters">
         <Card.Body>
           <Row className="align-items-end">
             <Col md={3}>
@@ -220,8 +229,8 @@ const AllComplaintsList = () => {
       </Card>
 
       {/* Complaints List */}
-      <Card className="form-section">
-        <Card.Header className="d-flex justify-content-between align-items-center">
+      <Card className="form-section all-complaints-card flex-grow-1 d-flex flex-column min-h-0">
+        <Card.Header className="d-flex justify-content-between align-items-center flex-shrink-0">
           <h4>
             All Complaints 
             {pagination.total > 0 && (
@@ -244,9 +253,9 @@ const AllComplaintsList = () => {
             </Form.Select>
           </div>
         </Card.Header>
-        <Card.Body>
+        <Card.Body className="d-flex flex-column min-h-0 overflow-hidden">
           {loading ? (
-            <div className="text-center py-3">
+            <div className="text-center py-5">
               <div className="spinner-border spinner-border-sm text-primary" role="status">
                 <span className="visually-hidden">Loading...</span>
               </div>
@@ -264,11 +273,11 @@ const AllComplaintsList = () => {
             </div>
           ) : (
             <>
-              <div className="table-responsive">
-                <Table hover>
+              <div className="table-responsive all-complaints-table-scroll flex-grow-1 overflow-auto">
+                <Table hover className="mb-0">
                   <thead>
                     <tr>
-                      <th>ID</th>
+                      <th>Sr.</th>
                       <th>Title</th>
                       <th>User</th>
                       <th>Category</th>
@@ -280,10 +289,13 @@ const AllComplaintsList = () => {
                     </tr>
                   </thead>
                   <tbody>
-                    {complaints.map((complaint) => (
+                    {complaints.map((complaint,index) => (
                       <tr key={complaint.id}>
                         <td>
-                          <small className="text-muted">#{complaint.id}</small>
+                          <small className="text-muted">
+                            {(pagination.page - 1) * pagination.per_page + index + 1}
+                          </small>
+                          {/* #{complaint.id} */}
                         </td>
                         <td>
                           <div>
@@ -336,13 +348,22 @@ const AllComplaintsList = () => {
                           </small>
                         </td>
                         <td>
-                          <Button
-                            variant="outline-primary"
-                            size="sm"
-                            onClick={() => handleStatusUpdateClick(complaint)}
-                          >
-                            Update Status
-                          </Button>
+                          <div className="d-flex gap-2 flex-wrap">
+                            <Button
+                              variant="outline-primary"
+                              size="sm"
+                              onClick={() => handleViewClick(complaint)}
+                            >
+                              View
+                            </Button>
+                            <Button
+                              variant="outline-primary"
+                              size="sm"
+                              onClick={() => handleStatusUpdateClick(complaint)}
+                            >
+                              Update Status
+                            </Button>
+                          </div>
                         </td>
                       </tr>
                     ))}
@@ -352,8 +373,8 @@ const AllComplaintsList = () => {
 
               {/* Pagination */}
               {pagination.total_pages > 1 && (
-                <div className="d-flex justify-content-center mt-4">
-                  <Pagination>
+                <div className="d-flex justify-content-center pt-3 flex-shrink-0 border-top">
+                  <Pagination className='mb-0'>
                     <Pagination.First 
                       onClick={() => handlePageChange(1)}
                       disabled={pagination.page === 1}
@@ -467,6 +488,13 @@ const AllComplaintsList = () => {
           </Button>
         </Modal.Footer>
       </Modal>
+
+      <ComplaintDetailsModal
+        show={showViewModal}
+        onHide={() => setShowViewModal(false)}
+        complaint={complaintToView}
+        onUpdateStatus={handleStatusUpdateClick}
+      />
     </div>
   );
 };

@@ -194,15 +194,35 @@ def get_statistics():
 @admin_bp.route('/users', methods=['GET'])
 @admin_required
 def get_all_users():
-    """Get all users (Admin only)"""
+    """Get all users with pagination and optional role filter (Admin only)"""
     try:
-        users = User.query.all()
-        
+        page = request.args.get('page', 1, type=int)
+        per_page = request.args.get('per_page', 10, type=int)
+        per_page = min(per_page, 100)  # Limit to 100 items per page
+        role = request.args.get('role')
+
+        query = User.query
+        if role and role in ('user', 'staff', 'admin'):
+            query = query.filter_by(role=role)
+
+        users_paginated = query.order_by(User.created_at.desc()).paginate(
+            page=page, per_page=per_page, error_out=False
+        )
+        users = [user.to_dict() for user in users_paginated.items]
+
         return jsonify({
             'success': True,
-            'users': [user.to_dict() for user in users]
+            'users': users,
+            'pagination': {
+                'page': page,
+                'per_page': per_page,
+                'total': users_paginated.total,
+                'total_pages': users_paginated.pages,
+                'has_next': users_paginated.has_next,
+                'has_prev': users_paginated.has_prev
+            }
         }), 200
-        
+
     except Exception as e:
         return jsonify({
             'success': False,

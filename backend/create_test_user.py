@@ -25,9 +25,9 @@ def create_test_users():
             )
             admin_user.set_password('admin123')
             db.session.add(admin_user)
-            print("✅ Created admin user: admin@complaint-system.com / admin123")
+            print("Created admin user: admin@complaint-system.com / admin123")
         else:
-            print("ℹ️  Admin user already exists")
+            print("Admin user already exists")
         
         # Check if test user already exists
         test_user = User.query.filter_by(email='user@example.com').first()
@@ -39,13 +39,13 @@ def create_test_users():
             )
             test_user.set_password('user123')
             db.session.add(test_user)
-            print("✅ Created test user: user@example.com / user123")
+            print("Created test user: user@example.com / user123")
         else:
-            print("ℹ️  Test user already exists")
+            print("Test user already exists")
         
         # Commit changes
         db.session.commit()
-        print("🎉 Test users created successfully!")
+        print("Test users created successfully!")
 
 if __name__ == '__main__':
     create_test_users()

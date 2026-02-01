@@ -9,10 +9,45 @@ from datetime import datetime
 
 complaints_bp = Blueprint('complaints', __name__)
 
+
+@complaints_bp.route('/stats', methods=['GET'])
+@jwt_required()
+def get_complaint_stats():
+    """Get complaint count statistics for the current user (for dashboard)"""
+    try:
+        from sqlalchemy import func
+        user_id = int(get_jwt_identity())
+        total = Complaint.query.filter_by(user_id=user_id).count()
+        by_status = dict(
+            db.session.query(Complaint.status, func.count(Complaint.id))
+            .filter_by(user_id=user_id)
+            .group_by(Complaint.status)
+            .all()
+        )
+        return jsonify({
+            'success': True,
+            'stats': {
+                'total': total,
+                'pending': by_status.get('pending', 0),
+                'in_progress': by_status.get('in_progress', 0),
+                'resolved': by_status.get('resolved', 0),
+                'closed': by_status.get('closed', 0)
+            }
+        }), 200
+    except Exception as e:
+        return jsonify({
+            'success': False,
+            'error': {
+                'code': 'SERVER_ERROR',
+                'message': 'Failed to retrieve complaint statistics'
+            }
+        }), 500
+
+
 @complaints_bp.route('', methods=['GET'])
 @jwt_required()
 def get_complaints():
-    """Get user's complaints with optional filtering"""
+    """Get user's complaints with optional filtering and pagination"""
     try:
         user_id = int(get_jwt_identity())
         
@@ -28,12 +63,29 @@ def get_complaints():
         if category:
             query = query.filter_by(category=category)
         
-        # Order by creation date (newest first)
-        complaints = query.order_by(Complaint.created_at.desc()).all()
+        # Pagination
+        page = request.args.get('page', 1, type=int)
+        per_page = request.args.get('per_page', 10, type=int)
+        per_page = min(per_page, 100)  # Limit to 100 items per page
+        
+        # Order by creation date (newest first) and paginate
+        complaints_paginated = query.order_by(Complaint.created_at.desc()).paginate(
+            page=page, per_page=per_page, error_out=False
+        )
+        
+        complaints = [complaint.to_dict() for complaint in complaints_paginated.items]
         
         return jsonify({
             'success': True,
-            'complaints': [complaint.to_dict() for complaint in complaints]
+            'complaints': complaints,
+            'pagination': {
+                'page': page,
+                'per_page': per_page,
+                'total': complaints_paginated.total,
+                'total_pages': complaints_paginated.pages,
+                'has_next': complaints_paginated.has_next,
+                'has_prev': complaints_paginated.has_prev
+            }
         }), 200
         
     except Exception as e:

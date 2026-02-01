@@ -1,7 +1,9 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import { toast } from 'react-toastify';
+
+const REMEMBERED_EMAIL_KEY = 'complaintHub_remembered_email';
 
 const LoginForm = () => {
   const [formData, setFormData] = useState({
@@ -11,9 +13,26 @@ const LoginForm = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [rememberMe, setRememberMe] = useState(false);
+
+  // Load remembered email on mount
+  useEffect(() => {
+    const savedEmail = localStorage.getItem(REMEMBERED_EMAIL_KEY);
+    if (savedEmail) {
+      setFormData(prev => ({ ...prev, email: savedEmail }));
+      setRememberMe(true);
+    }
+  }, []);
   
   const { login } = useAuth();
   const navigate = useNavigate();
+
+  const getDashboardPath = (role) => {
+    switch (role) {
+      case 'admin': return '/admin';
+      case 'staff': return '/staff';
+      default: return '/dashboard';
+    }
+  };
 
   const handleChange = (e) => {
     setFormData({
@@ -32,8 +51,15 @@ const LoginForm = () => {
       const result = await login(formData.email, formData.password);
       
       if (result.success) {
+        // Save or clear remembered email
+        if (rememberMe) {
+          localStorage.setItem(REMEMBERED_EMAIL_KEY, formData.email);
+        } else {
+          localStorage.removeItem(REMEMBERED_EMAIL_KEY);
+        }
         toast.success('Login successful!');
-        navigate('/dashboard');
+        const path = getDashboardPath(result.user?.role || 'user');
+        navigate(path);
       } else {
         setError(result.error);
       }

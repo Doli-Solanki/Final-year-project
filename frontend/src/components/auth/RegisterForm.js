@@ -18,6 +18,14 @@ const RegisterForm = () => {
   const { register } = useAuth();
   const navigate = useNavigate();
 
+  const getDashboardPath = (role) => {
+    switch (role) {
+      case 'admin': return '/admin';
+      case 'staff': return '/staff';
+      default: return '/dashboard';
+    }
+  };
+
   const handleChange = (e) => {
     setFormData({
       ...formData,
@@ -81,7 +89,8 @@ const RegisterForm = () => {
       
       if (result.success) {
         toast.success('Registration successful!');
-        navigate('/dashboard');
+        const path = getDashboardPath(result.user?.role || 'user');
+        navigate(path);
       } else {
         setError(result.error);
       }

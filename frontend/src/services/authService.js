@@ -24,6 +24,19 @@ const authService = {
     return api.get('/auth/profile');
   },
 
+  // Update profile (name)
+  updateProfile: (name) => {
+    return api.put('/auth/profile', { name });
+  },
+
+  // Change password (requires current password for verification)
+  changePassword: (currentPassword, newPassword) => {
+    return api.post('/auth/profile/change-password', {
+      current_password: currentPassword,
+      new_password: newPassword
+    });
+  },
+
   // Logout (client-side only)
   logout: () => {
     localStorage.removeItem('token');

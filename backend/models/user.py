@@ -1,7 +1,6 @@
 # User model
-from database import db
+from database import db, bcrypt
 from datetime import datetime
-from flask_bcrypt import generate_password_hash, check_password_hash
 from sqlalchemy import event
 
 class User(db.Model):
@@ -20,12 +19,13 @@ class User(db.Model):
     audit_logs = db.relationship('AuditLog', backref='user', lazy=True, cascade='all, delete-orphan')
     
     def set_password(self, password):
-        """Hash and set password"""
-        self.password_hash = generate_password_hash(password).decode('utf-8')
+        """Hash and set password using app's bcrypt instance"""
+        pw_hash = bcrypt.generate_password_hash(password)
+        self.password_hash = pw_hash.decode('utf-8') if isinstance(pw_hash, bytes) else pw_hash
     
     def check_password(self, password):
         """Check if provided password matches hash"""
-        return check_password_hash(self.password_hash, password)
+        return bcrypt.check_password_hash(self.password_hash, password)
     
     def to_dict(self):
         """Convert user to dictionary for JSON serialization"""

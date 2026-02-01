@@ -1,15 +1,26 @@
 import React, { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
+import { Card, Button, Table, Badge, Form, Row, Col, Modal, Pagination } from 'react-bootstrap';
 import { toast } from 'react-toastify';
 import complaintService from '../../services/complaintService';
 import LoadingSpinner from '../shared/LoadingSpinner';
+import ComplaintDetailsModal from '../shared/ComplaintDetailsModal';
 
 const ComplaintList = () => {
+  const navigate = useNavigate();
   const [complaints, setComplaints] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [showViewModal, setShowViewModal] = useState(false);
+  const [complaintToView, setComplaintToView] = useState(null);
   const [filters, setFilters] = useState({
     status: '',
     category: ''
+  });
+  const [pagination, setPagination] = useState({
+    page: 1,
+    per_page: 10,
+    total: 0,
+    total_pages: 0
   });
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [complaintToDelete, setComplaintToDelete] = useState(null);
@@ -33,15 +44,23 @@ const ComplaintList = () => {
 
   useEffect(() => {
     fetchComplaints();
-  }, [filters]);
+  }, [filters, pagination.page, pagination.per_page]);
 
   const fetchComplaints = async () => {
     try {
       setLoading(true);
-      const response = await complaintService.getComplaints(filters);
+      const response = await complaintService.getComplaints(filters, {
+        page: pagination.page,
+        per_page: pagination.per_page
+      });
       
       if (response.data.success) {
         setComplaints(response.data.complaints);
+        setPagination(prev => ({
+          ...prev,
+          total: response.data.pagination.total,
+          total_pages: response.data.pagination.pages ?? response.data.pagination.total_pages
+        }));
       } else {
         toast.error('Failed to load complaints');
       }
@@ -58,6 +77,7 @@ const ComplaintList = () => {
       ...prev,
       [name]: value
     }));
+    setPagination(prev => ({ ...prev, page: 1 }));
   };
 
   const clearFilters = () => {
@@ -65,6 +85,11 @@ const ComplaintList = () => {
       status: '',
       category: ''
     });
+    setPagination(prev => ({ ...prev, page: 1 }));
+  };
+
+  const handlePageChange = (page) => {
+    setPagination(prev => ({ ...prev, page }));
   };
 
   const handleDeleteClick = (complaint) => {
@@ -94,23 +119,23 @@ const ComplaintList = () => {
     }
   };
 
-  const getStatusBadgeClass = (status) => {
-    const classes = {
-      pending: 'badge-pending',
-      in_progress: 'badge-progress',
-      resolved: 'badge-resolved',
-      closed: 'badge-closed'
+  const getStatusBadgeVariant = (status) => {
+    const variants = {
+      pending: 'warning',
+      in_progress: 'info',
+      resolved: 'success',
+      closed: 'secondary'
     };
-    return classes[status] || 'badge-closed';
+    return variants[status] || 'secondary';
   };
 
-  const getPriorityBadgeClass = (priority) => {
-    const classes = {
-      low: 'badge-low',
-      medium: 'badge-medium',
-      high: 'badge-high'
+  const getPriorityBadgeVariant = (priority) => {
+    const variants = {
+      low: 'success',
+      medium: 'warning',
+      high: 'danger'
     };
-    return classes[priority] || 'badge-medium';
+    return variants[priority] || 'secondary';
   };
 
   const canEdit = (complaint) => {
@@ -121,219 +146,321 @@ const ComplaintList = () => {
     return complaint.status === 'pending';
   };
 
-  if (loading) {
+  if (loading && pagination.page === 1) {
     return <LoadingSpinner text="Loading complaints..." />;
   }
 
   return (
-    <div>
-      {/* Page Header */}
-      <div className="page-header">
-        <div className="d-flex justify-content-between align-items-center">
-          <div>
-            <h1 className="page-title">My Complaints</h1>
-            <p className="page-subtitle">Manage and track your complaint submissions</p>
-          </div>
-          <Link to="/complaints/new" className="btn btn-primary">
-            <i className="fas fa-plus"></i>
+    <div className="all-complaints-fixed-layout">
+      <div className="d-flex justify-content-between align-items-center mb-4 all-complaints-header">
+        <h1>My Complaints</h1>
+        <div className="d-flex gap-2">
+          <Button variant="outline-primary" as={Link} to="/complaints/new">
+            <i className="fas fa-plus me-1" />
             New Complaint
-          </Link>
+          </Button>
         </div>
       </div>
 
-      {/* Complaints Table */}
-      <div className="table-container">
-        <div className="table-header">
-          <div className="d-flex justify-content-between align-items-center mb-md">
-            <div>
-              <h3 className="card-title">All Complaints ({complaints.length})</h3>
-              <p className="text-muted text-sm mb-0">Filter and manage your complaints</p>
-            </div>
-          </div>
-          
-          {/* Filters */}
-          <div className="table-filters">
-            <div className="filter-group">
-              <label className="filter-label">Status</label>
-              <select
-                name="status"
-                value={filters.status}
-                onChange={handleFilterChange}
-                className="form-select"
-              >
-                <option value="">All Statuses</option>
-                {statuses.map(status => (
-                  <option key={status} value={status}>
-                    {status.replace('_', ' ').toUpperCase()}
-                  </option>
-                ))}
-              </select>
-            </div>
-            
-            <div className="filter-group">
-              <label className="filter-label">Category</label>
-              <select
-                name="category"
-                value={filters.category}
-                onChange={handleFilterChange}
-                className="form-select"
-              >
-                <option value="">All Categories</option>
-                {categories.map(category => (
-                  <option key={category} value={category}>
-                    {category.charAt(0).toUpperCase() + category.slice(1)}
-                  </option>
-                ))}
-              </select>
-            </div>
-            
-            <div className="filter-group">
-              <label className="filter-label">&nbsp;</label>
-              <button onClick={clearFilters} className="btn btn-outline-primary btn-sm">
+      {/* Filters */}
+      <Card className="mb-4 all-complaints-filters">
+        <Card.Body>
+          <Row className="align-items-end">
+            <Col md={4}>
+              <Form.Group>
+                <Form.Label>Filter by Status</Form.Label>
+                <Form.Select
+                  name="status"
+                  value={filters.status}
+                  onChange={handleFilterChange}
+                >
+                  <option value="">All Statuses</option>
+                  {statuses.map(status => (
+                    <option key={status} value={status}>
+                      {status.replace('_', ' ').toUpperCase()}
+                    </option>
+                  ))}
+                </Form.Select>
+              </Form.Group>
+            </Col>
+            <Col md={4}>
+              <Form.Group>
+                <Form.Label>Filter by Category</Form.Label>
+                <Form.Select
+                  name="category"
+                  value={filters.category}
+                  onChange={handleFilterChange}
+                >
+                  <option value="">All Categories</option>
+                  {categories.map(category => (
+                    <option key={category} value={category}>
+                      {category.charAt(0).toUpperCase() + category.slice(1)}
+                    </option>
+                  ))}
+                </Form.Select>
+              </Form.Group>
+            </Col>
+            <Col md={4}>
+              <Button variant="outline-secondary" onClick={clearFilters}>
                 Clear Filters
-              </button>
-            </div>
-          </div>
-        </div>
+              </Button>
+            </Col>
+          </Row>
+        </Card.Body>
+      </Card>
 
-        {complaints.length === 0 ? (
-          <div className="card-body text-center" style={{ padding: '3rem' }}>
-            <i className="fas fa-clipboard-list text-muted" style={{ fontSize: '3rem', opacity: 0.3 }}></i>
-            <h4 className="text-muted" style={{ marginTop: '1rem' }}>No complaints found</h4>
-            <p className="text-muted">
-              {Object.values(filters).some(f => f) 
-                ? 'Try adjusting your filters or create a new complaint.'
-                : 'You haven\'t created any complaints yet.'
-              }
-            </p>
-            <Link to="/complaints/new" className="btn btn-primary">
-              Create New Complaint
-            </Link>
+      {/* Complaints List */}
+      <Card className="form-section all-complaints-card flex-grow-1 d-flex flex-column min-h-0">
+        <Card.Header className="d-flex justify-content-between align-items-center flex-shrink-0">
+          <h4>
+            All Complaints
+            {pagination.total > 0 && (
+              <small className="text-muted ms-2">
+                ({pagination.total} total, showing page {pagination.page} of {pagination.total_pages})
+              </small>
+            )}
+          </h4>
+          <div className="d-flex align-items-center gap-2">
+            <Form.Select
+              size="sm"
+              value={pagination.per_page}
+              onChange={(e) => setPagination(prev => ({ ...prev, per_page: parseInt(e.target.value), page: 1 }))}
+              style={{ width: 'auto' }}
+            >
+              <option value={5}>5 per page</option>
+              <option value={10}>10 per page</option>
+              <option value={25}>25 per page</option>
+              <option value={50}>50 per page</option>
+            </Form.Select>
           </div>
-        ) : (
-          <div className="table-wrapper">
-            <table className="table">
-              <thead>
-                <tr>
-                  <th>Title</th>
-                  <th>Category</th>
-                  <th>Status</th>
-                  <th>Priority</th>
-                  <th>Created</th>
-                  <th>Updated</th>
-                  <th>Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {complaints.map((complaint) => (
-                  <tr key={complaint.id}>
-                    <td>
-                      <div>
-                        <div className="fw-medium">{complaint.title}</div>
-                        <div className="text-muted text-sm">
-                          {complaint.description.length > 80 
-                            ? `${complaint.description.substring(0, 80)}...`
-                            : complaint.description
-                          }
-                        </div>
-                      </div>
-                    </td>
-                    <td>
-                      <span className={`badge badge-${complaint.category}`}>
-                        {complaint.category}
-                      </span>
-                    </td>
-                    <td>
-                      <span className={`badge ${getStatusBadgeClass(complaint.status)}`}>
-                        {complaint.status.replace('_', ' ')}
-                      </span>
-                    </td>
-                    <td>
-                      <span className={`badge ${getPriorityBadgeClass(complaint.priority)}`}>
-                        {complaint.priority}
-                      </span>
-                    </td>
-                    <td>
-                      <div className="text-sm text-muted">
-                        {new Date(complaint.created_at).toLocaleDateString()}
-                      </div>
-                    </td>
-                    <td>
-                      <div className="text-sm text-muted">
-                        {new Date(complaint.updated_at).toLocaleDateString()}
-                      </div>
-                    </td>
-                    <td>
-                      <div className="d-flex gap-sm">
-                        {canEdit(complaint) && (
-                          <Link
-                            to={`/complaints/edit/${complaint.id}`}
-                            className="btn btn-outline-primary btn-sm"
-                          >
-                            Edit
-                          </Link>
-                        )}
-                        {canDelete(complaint) && (
-                          <button
-                            onClick={() => handleDeleteClick(complaint)}
-                            className="btn btn-outline-primary btn-sm"
-                            style={{ color: '#dc3545', borderColor: '#dc3545' }}
-                          >
-                            Delete
-                          </button>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
+        </Card.Header>
+        <Card.Body className="d-flex flex-column min-h-0 overflow-hidden">
+          {loading ? (
+            <div className="text-center py-5">
+              <div className="spinner-border spinner-border-sm text-primary" role="status">
+                <span className="visually-hidden">Loading...</span>
+              </div>
+              <span className="ms-2">Loading...</span>
+            </div>
+          ) : complaints.length === 0 ? (
+            <div className="text-center py-5">
+              <h5 className="text-muted">No complaints found</h5>
+              <p className="text-muted">
+                {Object.values(filters).some(f => f)
+                  ? 'Try adjusting your filters or create a new complaint.'
+                  : 'You haven\'t created any complaints yet.'}
+              </p>
+              <Button variant="primary" as={Link} to="/complaints/new">
+                Create New Complaint
+              </Button>
+            </div>
+          ) : (
+            <>
+              <div className="table-responsive all-complaints-table-scroll flex-grow-1 overflow-auto">
+                <Table hover className="mb-0">
+                  <thead>
+                    <tr>
+                      <th>Sr.</th>
+                      <th>Title</th>
+                      <th>Category</th>
+                      <th>Status</th>
+                      <th>Priority</th>
+                      <th>Created</th>
+                      <th>Updated</th>
+                      <th>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {complaints.map((complaint, index) => (
+                      <tr key={complaint.id}>
+                        <td>
+                          <small className="text-muted">
+                            {(pagination.page - 1) * pagination.per_page + index + 1}
+                          </small>
+                        </td>
+                        <td>
+                          <div>
+                            <strong>{complaint.title}</strong>
+                            <br />
+                            <small className="text-muted">
+                              {complaint.description && complaint.description.length > 80
+                                ? `${complaint.description.substring(0, 80)}...`
+                                : complaint.description}
+                            </small>
+                          </div>
+                        </td>
+                        <td>
+                          <Badge bg="light" text="dark" className="category-badge">
+                            {complaint.category}
+                          </Badge>
+                        </td>
+                        <td>
+                          <Badge bg={getStatusBadgeVariant(complaint.status)}>
+                            {complaint.status.replace('_', ' ').toUpperCase()}
+                          </Badge>
+                        </td>
+                        <td>
+                          <Badge bg={getPriorityBadgeVariant(complaint.priority)}>
+                            {complaint.priority.toUpperCase()}
+                          </Badge>
+                        </td>
+                        <td>
+                          <small className="text-muted">
+                            {new Date(complaint.created_at).toLocaleDateString()}
+                            <br />
+                            {new Date(complaint.created_at).toLocaleTimeString()}
+                          </small>
+                        </td>
+                        <td>
+                          <small className="text-muted">
+                            {new Date(complaint.updated_at).toLocaleDateString()}
+                            <br />
+                            {new Date(complaint.updated_at).toLocaleTimeString()}
+                          </small>
+                        </td>
+                        <td>
+                          <div className="d-flex gap-2 flex-wrap">
+                            <Button
+                              variant="outline-primary"
+                              size="sm"
+                              onClick={() => {
+                                setComplaintToView(complaint);
+                                setShowViewModal(true);
+                              }}
+                            >
+                              View
+                            </Button>
+                            {canEdit(complaint) && (
+                              <Button
+                                variant="outline-primary"
+                                size="sm"
+                                as={Link}
+                                to={`/complaints/edit/${complaint.id}`}
+                              >
+                                Edit
+                              </Button>
+                            )}
+                            {canDelete(complaint) && (
+                              <Button
+                                variant="outline-danger"
+                                size="sm"
+                                onClick={() => handleDeleteClick(complaint)}
+                              >
+                                Delete
+                              </Button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </Table>
+              </div>
+
+              {/* Pagination */}
+              {pagination.total_pages > 1 && (
+                <div className="d-flex justify-content-center pt-3 flex-shrink-0 border-top">
+                  <Pagination className="mb-0">
+                    <Pagination.First
+                      onClick={() => handlePageChange(1)}
+                      disabled={pagination.page === 1}
+                    />
+                    <Pagination.Prev
+                      onClick={() => handlePageChange(pagination.page - 1)}
+                      disabled={pagination.page === 1}
+                    />
+                    {Array.from({ length: Math.min(5, pagination.total_pages) }, (_, i) => {
+                      let pageNum;
+                      if (pagination.total_pages <= 5) {
+                        pageNum = i + 1;
+                      } else if (pagination.page <= 3) {
+                        pageNum = i + 1;
+                      } else if (pagination.page >= pagination.total_pages - 2) {
+                        pageNum = pagination.total_pages - 4 + i;
+                      } else {
+                        pageNum = pagination.page - 2 + i;
+                      }
+                      return (
+                        <Pagination.Item
+                          key={pageNum}
+                          active={pageNum === pagination.page}
+                          onClick={() => handlePageChange(pageNum)}
+                        >
+                          {pageNum}
+                        </Pagination.Item>
+                      );
+                    })}
+                    <Pagination.Next
+                      onClick={() => handlePageChange(pagination.page + 1)}
+                      disabled={pagination.page === pagination.total_pages}
+                    />
+                    <Pagination.Last
+                      onClick={() => handlePageChange(pagination.total_pages)}
+                      disabled={pagination.page === pagination.total_pages}
+                    />
+                  </Pagination>
+                </div>
+              )}
+            </>
+          )}
+        </Card.Body>
+      </Card>
 
       {/* Delete Confirmation Modal */}
-      {showDeleteModal && (
-        <div className="modal" style={{ display: 'block', background: 'rgba(0,0,0,0.5)' }}>
-          <div className="modal-dialog">
-            <div className="modal-content">
-              <div className="modal-header">
-                <h5>Confirm Delete</h5>
-              </div>
-              <div className="modal-body">
-                <div className="alert alert-warning">
-                  <strong>Warning:</strong> This action cannot be undone.
-                </div>
-                <p>Are you sure you want to delete this complaint?</p>
-                {complaintToDelete && (
-                  <div style={{ background: '#f8f9fa', padding: '1rem', borderRadius: '0.5rem' }}>
-                    <strong>{complaintToDelete.title}</strong>
-                    <br />
-                    <small className="text-muted">{complaintToDelete.description}</small>
-                  </div>
-                )}
-              </div>
-              <div className="modal-footer">
-                <button 
-                  onClick={() => setShowDeleteModal(false)}
-                  className="btn btn-outline-primary"
-                  disabled={deleteLoading}
-                >
-                  Cancel
-                </button>
-                <button 
-                  onClick={handleDeleteConfirm}
-                  className="btn btn-primary"
-                  style={{ background: '#dc3545', borderColor: '#dc3545' }}
-                  disabled={deleteLoading}
-                >
-                  {deleteLoading ? 'Deleting...' : 'Delete Complaint'}
-                </button>
-              </div>
-            </div>
+      <Modal show={showDeleteModal} onHide={() => !deleteLoading && setShowDeleteModal(false)}>
+        <Modal.Header closeButton>
+          <Modal.Title>Confirm Delete</Modal.Title>
+        </Modal.Header>
+        <Modal.Body>
+          <div className="alert alert-warning">
+            <strong>Warning:</strong> This action cannot be undone.
           </div>
-        </div>
-      )}
+          <p>Are you sure you want to delete this complaint?</p>
+          {complaintToDelete && (
+            <div className="p-3 bg-light rounded">
+              <strong>{complaintToDelete.title}</strong>
+              <br />
+              <small className="text-muted">{complaintToDelete.description}</small>
+            </div>
+          )}
+        </Modal.Body>
+        <Modal.Footer>
+          <Button
+            variant="secondary"
+            onClick={() => setShowDeleteModal(false)}
+            disabled={deleteLoading}
+          >
+            Cancel
+          </Button>
+          <Button
+            variant="danger"
+            onClick={handleDeleteConfirm}
+            disabled={deleteLoading}
+          >
+            {deleteLoading ? (
+              <>
+                <span className="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true" />
+                Deleting...
+              </>
+            ) : (
+              'Delete Complaint'
+            )}
+          </Button>
+        </Modal.Footer>
+      </Modal>
+
+      <ComplaintDetailsModal
+        show={showViewModal}
+        onHide={() => setShowViewModal(false)}
+        complaint={complaintToView}
+        onEdit={complaintToView && canEdit(complaintToView) 
+          ? (complaint) => {
+              setShowViewModal(false);
+              navigate(`/complaints/edit/${complaint.id}`);
+            } 
+          : undefined
+        }
+      />
     </div>
   );
 };

@@ -1,12 +1,17 @@
 import api from './api';
 
 const complaintService = {
-  // Get user's complaints with optional filtering
-  getComplaints: (filters = {}) => {
+  // Get complaint count statistics for current user (for dashboard)
+  getComplaintStats: () => api.get('/complaints/stats'),
+
+  // Get user's complaints with optional filtering and pagination
+  getComplaints: (filters = {}, pagination = {}) => {
     const params = new URLSearchParams();
     
     if (filters.status) params.append('status', filters.status);
     if (filters.category) params.append('category', filters.category);
+    if (pagination.page) params.append('page', pagination.page);
+    if (pagination.per_page) params.append('per_page', pagination.per_page);
     
     const queryString = params.toString();
     const url = queryString ? `/complaints?${queryString}` : '/complaints';

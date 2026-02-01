@@ -3,7 +3,9 @@ import { Link } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import { useAuth } from '../../contexts/AuthContext';
 import complaintService from '../../services/complaintService';
+import adminService from '../../services/adminService';
 import LoadingSpinner from '../shared/LoadingSpinner';
+import ComplaintDetailsModal from '../shared/ComplaintDetailsModal';
 
 const StaffDashboard = () => {
   const { user } = useAuth();
@@ -16,6 +18,8 @@ const StaffDashboard = () => {
   });
   const [recentComplaints, setRecentComplaints] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [showViewModal, setShowViewModal] = useState(false);
+  const [complaintToView, setComplaintToView] = useState(null);
 
   useEffect(() => {
     fetchDashboardData();
@@ -23,22 +27,21 @@ const StaffDashboard = () => {
 
   const fetchDashboardData = async () => {
     try {
-      // Staff can view all complaints
-      const response = await complaintService.getAllComplaints();
-      
+      // Use statistics endpoint for full counts (getAllComplaints is paginated and returns only 10)
+      const response = await adminService.getStatistics();
+
       if (response.data.success) {
-        const complaints = response.data.complaints;
-        
-        const newStats = {
-          total: complaints.length,
-          pending: complaints.filter(c => c.status === 'pending').length,
-          in_progress: complaints.filter(c => c.status === 'in_progress').length,
-          resolved: complaints.filter(c => c.status === 'resolved').length,
-          closed: complaints.filter(c => c.status === 'closed').length
-        };
-        
-        setStats(newStats);
-        setRecentComplaints(complaints.slice(0, 10)); // Show more for staff
+        const statsData = response.data.statistics;
+
+        setStats({
+          total: statsData.total_complaints,
+          pending: statsData.pending_complaints,
+          in_progress: statsData.in_progress_complaints,
+          resolved: statsData.resolved_complaints,
+          closed: statsData.closed_complaints
+        });
+        // recent_complaints from API (last 10); show first 5 in queue or use all 10
+        setRecentComplaints(statsData.recent_complaints?.slice(0, 5) || []);
       }
     } catch (error) {
       toast.error('Failed to load dashboard data');
@@ -148,7 +151,7 @@ const StaffDashboard = () => {
                 <table className="table">
                   <thead>
                     <tr>
-                      <th>ID</th>
+                      <th>Sr.</th>
                       <th>Title</th>
                       <th>Citizen</th>
                       <th>Category</th>
@@ -159,10 +162,11 @@ const StaffDashboard = () => {
                     </tr>
                   </thead>
                   <tbody>
-                    {recentComplaints.map((complaint) => (
+                    {recentComplaints.map((complaint, index) => (
                       <tr key={complaint.id}>
                         <td>
-                          <span className="fw-medium">#{complaint.id}</span>
+                          <span className="fw-medium">{index+1}</span> 
+                          {/* #{complaint.id} */}
                         </td>
                         <td>
                           <div>
@@ -202,7 +206,7 @@ const StaffDashboard = () => {
                           </div>
                         </td>
                         <td>
-                          <div className="d-flex gap-xs">
+                          <div className="d-flex  gap-2">
                             {complaint.status === 'pending' && (
                               <button
                                 className="btn btn-outline-primary btn-sm"
@@ -221,13 +225,17 @@ const StaffDashboard = () => {
                                 <i className="fas fa-check"></i>
                               </button>
                             )}
-                            <Link
-                              to={`/admin/complaints`}
+                            <button
+                              type="button"
                               className="btn btn-outline-primary btn-sm"
                               title="View Details"
+                              onClick={() => {
+                                setComplaintToView(complaint);
+                                setShowViewModal(true);
+                              }}
                             >
                               <i className="fas fa-eye"></i>
-                            </Link>
+                            </button>
                           </div>
                         </td>
                       </tr>
@@ -239,6 +247,12 @@ const StaffDashboard = () => {
           )}
         </div>
       </div>
+
+      <ComplaintDetailsModal
+        show={showViewModal}
+        onHide={() => setShowViewModal(false)}
+        complaint={complaintToView}
+      />
     </div>
   );
 };

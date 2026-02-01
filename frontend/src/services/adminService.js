@@ -30,9 +30,15 @@ const adminService = {
     return api.get('/admin/statistics');
   },
 
-  // User Management
-  getUsers: () => {
-    return api.get('/admin/users');
+  // User Management (with optional pagination and filters)
+  getUsers: (pagination = {}, filters = {}) => {
+    const params = new URLSearchParams();
+    if (pagination.page) params.append('page', pagination.page);
+    if (pagination.per_page) params.append('per_page', pagination.per_page);
+    if (filters.role) params.append('role', filters.role);
+    const queryString = params.toString();
+    const url = queryString ? `/admin/users?${queryString}` : '/admin/users';
+    return api.get(url);
   },
 
   createUser: (userData) => {

@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import adminService from '../../services/adminService';
 import LoadingSpinner from '../shared/LoadingSpinner';
+import ComplaintDetailsModal from '../shared/ComplaintDetailsModal';
 
 const AdminDashboard = () => {
   const [statistics, setStatistics] = useState({
@@ -18,6 +19,8 @@ const AdminDashboard = () => {
   });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [showViewModal, setShowViewModal] = useState(false);
+  const [complaintToView, setComplaintToView] = useState(null);
 
   useEffect(() => {
     fetchStatistics();
@@ -38,7 +41,7 @@ const AdminDashboard = () => {
           closed_complaints: stats.closed_complaints || 0,
           total_users: stats.total_users || 0,
           complaints_by_category: stats.complaints_by_category || {},
-          recent_complaints: stats.recent_complaints || []
+          recent_complaints: stats?.recent_complaints?.slice(0, 5) || []
         });
       } else {
         setError('Failed to load dashboard statistics');
@@ -71,6 +74,20 @@ const AdminDashboard = () => {
       high: 'danger'
     };
     return variants[priority] || 'secondary';
+  };
+
+  const handleStatusUpdate = async (complaintId, newStatus) => {
+    try {
+      const response = await adminService.updateComplaintStatus(complaintId, newStatus);
+      if (response.data.success) {
+        toast.success('Complaint status updated successfully');
+        fetchStatistics(); // Refresh dashboard data
+      } else {
+        toast.error('Failed to update complaint status');
+      }
+    } catch (err) {
+      toast.error('Failed to update complaint status');
+    }
   };
 
   if (loading) {
@@ -370,6 +387,7 @@ const AdminDashboard = () => {
                   <Table hover>
                     <thead>
                       <tr>
+                        <th>Sr.</th>
                         <th>Title</th>
                         <th>User</th>
                         <th>Category</th>
@@ -380,8 +398,12 @@ const AdminDashboard = () => {
                       </tr>
                     </thead>
                     <tbody>
-                      {statistics.recent_complaints.map((complaint) => (
+                      {statistics.recent_complaints.map((complaint,index) => (
                         <tr key={complaint.id} className="slide-in">
+                          <td>
+                          <small className="text-muted">{index+1}</small>
+                          {/* #{complaint.id} */}
+                        </td>
                           <td>
                             <div>
                               <strong className="text-dark">{complaint.title}</strong>
@@ -445,15 +467,37 @@ const AdminDashboard = () => {
                             </small>
                           </td>
                           <td>
-                            <Button
-                              as={Link}
-                              to="/admin/complaints"
-                              variant="outline-primary"
-                              size="sm"
-                            >
-                              <i className="fas fa-eye me-1"></i>
-                              View
-                            </Button>
+                            <div className="d-flex gap-2">
+                              {complaint.status === 'pending' && (
+                                <button
+                                  className="btn btn-outline-primary btn-sm"
+                                  onClick={() => handleStatusUpdate(complaint.id, 'in_progress')}
+                                  title="Start Processing"
+                                >
+                                  <i className="fas fa-play"></i>
+                                </button>
+                              )}
+                              {complaint.status === 'in_progress' && (
+                                <button
+                                  className="btn btn-outline-primary btn-sm"
+                                  onClick={() => handleStatusUpdate(complaint.id, 'resolved')}
+                                  title="Mark Resolved"
+                                >
+                                  <i className="fas fa-check"></i>
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                className="btn btn-outline-primary btn-sm"
+                                title="View Details"
+                                onClick={() => {
+                                  setComplaintToView(complaint);
+                                  setShowViewModal(true);
+                                }}
+                              >
+                                <i className="fas fa-eye"></i>
+                              </button>
+                            </div>
                           </td>
                         </tr>
                       ))}
@@ -465,6 +509,12 @@ const AdminDashboard = () => {
           </Card>
         </Col>
       </Row>
+
+      <ComplaintDetailsModal
+        show={showViewModal}
+        onHide={() => setShowViewModal(false)}
+        complaint={complaintToView}
+      />
     </div>
   );
 };
