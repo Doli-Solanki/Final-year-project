@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart Complaint Management System - Database Viewer</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        body {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        .container {
+            padding: 2rem 0;
+        }
+        
+        .card {
+            border: none;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+            margin-bottom: 2rem;
+        }
+        
+        .card-header {
+            background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
+            color: white;
+            border-radius: 15px 15px 0 0 !important;
+            padding: 1.5rem;
+        }
+        
+        .card-title {
+            margin: 0;
+            font-weight: 600;
+        }
+        
+        .table {
+            margin: 0;
+        }
+        
+        .table th {
+            background-color: #f8f9fa;
+            border-top: none;
+            font-weight: 600;
+            color: #495057;
+        }
+        
+        .badge {
+            font-size: 0.75rem;
+        }
+        
+        .schema-table {
+            background: #f8f9fa;
+            border-radius: 10px;
+            padding: 1rem;
+            margin-bottom: 1rem;
+        }
+        
+        .schema-title {
+            color: #4f46e5;
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+        }
+        
+        .relationship-line {
+            border-left: 3px solid #4f46e5;
+            padding-left: 1rem;
+            margin: 1rem 0;
+        }
+        
+        .stats-card {
+            text-align: center;
+            padding: 1.5rem;
+        }
+        
+        .stats-number {
+            font-size: 2.5rem;
+            font-weight: 700;
+            color: #4f46e5;
+        }
+        
+        .stats-label {
+            color: #6c757d;
+            font-size: 0.9rem;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Header -->
+        <div class="text-center text-white mb-5">
+            <h1 class="display-4 fw-bold">
+                <i class="fas fa-database me-3"></i>
+                Database Structure & Data
+            </h1>
+            <p class="lead">Smart Complaint Management System</p>
+        </div>
+
+        <!-- Database Schema Overview -->
+        <div class="card">
+            <div class="card-header">
+                <h3 class="card-title">
+                    <i class="fas fa-sitemap me-2"></i>
+                    Database Schema Overview
+                </h3>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-4">
+                        <div class="schema-table">
+                            <div class="schema-title">
+                                <i class="fas fa-users me-2"></i>Users Table
+                            </div>
+                            <ul class="list-unstyled mb-0">
+                                <li><strong>id</strong> - Primary Key (Integer)</li>
+                                <li><strong>name</strong> - Full Name (String)</li>
+                                <li><strong>email</strong> - Email Address (String, Unique)</li>
+                                <li><strong>password_hash</strong> - Hashed Password (String)</li>
+                                <li><strong>role</strong> - User Role (Enum: user, staff, admin)</li>
+                                <li><strong>created_at</strong> - Registration Date (DateTime)</li>
+                                <li><strong>updated_at</strong> - Last Update (DateTime)</li>
+                            </ul>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="schema-table">
+                            <div class="schema-title">
+                                <i class="fas fa-clipboard-list me-2"></i>Complaints Table
+                            </div>
+                            <ul class="list-unstyled mb-0">
+                                <li><strong>id</strong> - Primary Key (Integer)</li>
+                                <li><strong>user_id</strong> - Foreign Key → Users.id</li>
+                                <li><strong>title</strong> - Complaint Title (String)</li>
+                                <li><strong>description</strong> - Details (Text)</li>
+                                <li><strong>category</strong> - Type (Enum)</li>
+                                <li><strong>status</strong> - Current Status (Enum)</li>
+                                <li><strong>priority</strong> - Priority Level (Enum)</li>
+                                <li><strong>created_at</strong> - Submission Date</li>
+                                <li><strong>resolved_at</strong> - Resolution Date</li>
+                            </ul>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="schema-table">
+                            <div class="schema-title">
+                                <i class="fas fa-history me-2"></i>Audit Logs Table
+                            </div>
+                            <ul class="list-unstyled mb-0">
+                                <li><strong>id</strong> - Primary Key (Integer)</li>
+                                <li><strong>complaint_id</strong> - Foreign Key → Complaints.id</li>
+                                <li><strong>user_id</strong> - Foreign Key → Users.id</li>
+                                <li><strong>action</strong> - Action Type (String)</li>
+                                <li><strong>old_values</strong> - Previous Data (JSON)</li>
+                                <li><strong>new_values</strong> - Updated Data (JSON)</li>
+                                <li><strong>created_at</strong> - Action Timestamp</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Relationships -->
+                <div class="mt-4">
+                    <h5 class="text-primary">
+                        <i class="fas fa-link me-2"></i>Table Relationships
+                    </h5>
+                    <div class="relationship-line">
+                        <strong>Users (1) → Complaints (Many)</strong><br>
+                        <small class="text-muted">One user can have multiple complaints</small>
+                    </div>
+                    <div class="relationship-line">
+                        <strong>Complaints (1) → Audit Logs (Many)</strong><br>
+                        <small class="text-muted">Each complaint can have multiple audit entries</small>
+                    </div>
+                    <div class="relationship-line">
+                        <strong>Users (1) → Audit Logs (Many)</strong><br>
+                        <small class="text-muted">Each user action creates audit log entries</small>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Database Statistics -->
+        <div class="card">
+            <div class="card-header">
+                <h3 class="card-title">
+                    <i class="fas fa-chart-bar me-2"></i>
+                    Database Statistics
+                </h3>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-3">
+                        <div class="stats-card">
+                            <div class="stats-number" id="totalUsers">-</div>
+                            <div class="stats-label">Total Users</div>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="stats-card">
+                            <div class="stats-number" id="totalComplaints">-</div>
+                            <div class="stats-label">Total Complaints</div>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="stats-card">
+                            <div class="stats-number" id="pendingComplaints">-</div>
+                            <div class="stats-label">Pending Complaints</div>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="stats-card">
+                            <div class="stats-number" id="auditEntries">-</div>
+                            <div class="stats-label">Audit Entries</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Sample Data Tables -->
+        <div class="row">
+            <!-- Users Table -->
+            <div class="col-12">
+                <div class="card">
+                    <div class="card-header">
+                        <h3 class="card-title">
+                            <i class="fas fa-users me-2"></i>
+                            Users Table (Sample Data)
+                        </h3>
+                    </div>
+                    <div class="card-body">
+                        <div class="table-responsive">
+                            <table class="table table-hover">
+                                <thead>
+                                    <tr>
+                                        <th>ID</th>
+                                        <th>Name</th>
+                                        <th>Email</th>
+                                        <th>Role</th>
+                                        <th>Password Security</th>
+                                        <th>Created At</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="usersTableBody">
+                                    <tr>
+                                        <td>1</td>
+                                        <td>System Administrator</td>
+                                        <td>admin@complaint-system.com</td>
+                                        <td><span class="badge bg-danger">Admin</span></td>
+                                        <td><span class="badge bg-success">bcrypt Hashed</span></td>
+                                        <td>2024-01-15 10:30:00</td>
+                                    </tr>
+                                    <tr>
+                                        <td>2</td>
+                                        <td>Staff Member</td>
+                                        <td>staff@complaint-system.com</td>
+                                        <td><span class="badge bg-warning">Staff</span></td>
+                                        <td><span class="badge bg-success">bcrypt Hashed</span></td>
+                                        <td>2024-01-15 11:00:00</td>
+                                    </tr>
+                                    <tr>
+                                        <td>3</td>
+                                        <td>Test User</td>
+                                        <td>user@example.com</td>
+                                        <td><span class="badge bg-primary">User</span></td>
+                                        <td><span class="badge bg-success">bcrypt Hashed</span></td>
+                                        <td>2024-01-15 12:00:00</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Complaints Table -->
+            <div class="col-12">
+                <div class="card">
+                    <div class="card-header">
+                        <h3 class="card-title">
+                            <i class="fas fa-clipboard-list me-2"></i>
+                            Complaints Table (Sample Data)
+                        </h3>
+                    </div>
+                    <div class="card-body">
+                        <div class="table-responsive">
+                            <table class="table table-hover">
+                                <thead>
+                                    <tr>
+                                        <th>ID</th>
+                                        <th>Title</th>
+                                        <th>Category</th>
+                                        <th>Status</th>
+                                        <th>Priority</th>
+                                        <th>User</th>
+                                        <th>Created At</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr>
+                                        <td>1</td>
+                                        <td>Login System Not Working</td>
+                                        <td><span class="badge bg-info">Technical</span></td>
+                                        <td><span class="badge bg-warning">Pending</span></td>
+                                        <td><span class="badge bg-danger">High</span></td>
+                                        <td>user@example.com</td>
+                                        <td>2024-01-15 14:30:00</td>
+                                    </tr>
+                                    <tr>
+                                        <td>2</td>
+                                        <td>Billing Discrepancy</td>
+                                        <td><span class="badge bg-success">Billing</span></td>
+                                        <td><span class="badge bg-primary">In Progress</span></td>
+                                        <td><span class="badge bg-warning">Medium</span></td>
+                                        <td>user@example.com</td>
+                                        <td>2024-01-15 15:00:00</td>
+                                    </tr>
+                                    <tr>
+                                        <td>3</td>
+                                        <td>Service Quality Issue</td>
+                                        <td><span class="badge bg-secondary">Service</span></td>
+                                        <td><span class="badge bg-success">Resolved</span></td>
+                                        <td><span class="badge bg-info">Low</span></td>
+                                        <td>user@example.com</td>
+                                        <td>2024-01-14 16:00:00</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Audit Logs Table -->
+            <div class="col-12">
+                <div class="card">
+                    <div class="card-header">
+                        <h3 class="card-title">
+                            <i class="fas fa-history me-2"></i>
+                            Audit Logs Table (Sample Data)
+                        </h3>
+                    </div>
+                    <div class="card-body">
+                        <div class="table-responsive">
+                            <table class="table table-hover">
+                                <thead>
+                                    <tr>
+                                        <th>ID</th>
+                                        <th>Action</th>
+                                        <th>Performed By</th>
+                                        <th>Complaint</th>
+                                        <th>Changes</th>
+                                        <th>Timestamp</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr>
+                                        <td>1</td>
+                                        <td><span class="badge bg-info">STATUS_UPDATE</span></td>
+                                        <td>staff@complaint-system.com</td>
+                                        <td>Billing Discrepancy</td>
+                                        <td>pending → in_progress</td>
+                                        <td>2024-01-15 15:30:00</td>
+                                    </tr>
+                                    <tr>
+                                        <td>2</td>
+                                        <td><span class="badge bg-success">STATUS_UPDATE</span></td>
+                                        <td>admin@complaint-system.com</td>
+                                        <td>Service Quality Issue</td>
+                                        <td>in_progress → resolved</td>
+                                        <td>2024-01-15 16:00:00</td>
+                                    </tr>
+                                    <tr>
+                                        <td>3</td>
+                                        <td><span class="badge bg-warning">USER_CREATED</span></td>
+                                        <td>admin@complaint-system.com</td>
+                                        <td>-</td>
+                                        <td>New user registration</td>
+                                        <td>2024-01-15 12:00:00</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Database Features -->
+        <div class="card">
+            <div class="card-header">
+                <h3 class="card-title">
+                    <i class="fas fa-shield-alt me-2"></i>
+                    Database Security & Features
+                </h3>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-6">
+                        <h5 class="text-primary">Security Features</h5>
+                        <ul class="list-unstyled">
+                            <li><i class="fas fa-check text-success me-2"></i>bcrypt Password Hashing</li>
+                            <li><i class="fas fa-check text-success me-2"></i>Foreign Key Constraints</li>
+                            <li><i class="fas fa-check text-success me-2"></i>Parameterized Queries</li>
+                            <li><i class="fas fa-check text-success me-2"></i>Input Validation</li>
+                            <li><i class="fas fa-check text-success me-2"></i>Audit Trail Logging</li>
+                        </ul>
+                    </div>
+                    <div class="col-md-6">
+                        <h5 class="text-primary">Performance Features</h5>
+                        <ul class="list-unstyled">
+                            <li><i class="fas fa-check text-success me-2"></i>Strategic Indexing</li>
+                            <li><i class="fas fa-check text-success me-2"></i>Connection Pooling</li>
+                            <li><i class="fas fa-check text-success me-2"></i>Query Optimization</li>
+                            <li><i class="fas fa-check text-success me-2"></i>Normalized Schema</li>
+                            <li><i class="fas fa-check text-success me-2"></i>Efficient Relationships</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // Simulate loading statistics from API
+        document.addEventListener('DOMContentLoaded', function() {
+            // Simulate API call to get statistics
+            setTimeout(() => {
+                document.getElementById('totalUsers').textContent = '3';
+                document.getElementById('totalComplaints').textContent = '3';
+                document.getElementById('pendingComplaints').textContent = '1';
+                document.getElementById('auditEntries').textContent = '3';
+            }, 500);
+        });
+    </script>
+</body>
+</html>

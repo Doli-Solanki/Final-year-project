@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { toast } from 'react-toastify';
 import { useAuth } from '../../contexts/AuthContext';
 import authService from '../../services/authService';
@@ -11,50 +11,29 @@ const getRoleDisplayName = (role) => {
 
 const formatDate = (dateStr) => {
   if (!dateStr) return 'N/A';
-  return new Date(dateStr).toLocaleDateString('en-IN', {
+  return new Date(dateStr).toLocaleDateString('en-US', {
     year: 'numeric',
-    month: 'short',
+    month: 'long',
     day: 'numeric',
     hour: '2-digit',
     minute: '2-digit'
   });
 };
 
-const ProfileSection = ({ title, icon, children, className = '' }) => (
-  <div className={`profile-section ${className}`}>
-    <div className="profile-section-header">
-      <i className={`fas ${icon} profile-section-icon`}></i>
-      <h3 className="profile-section-title">{title}</h3>
-    </div>
-    <div className="profile-section-body">{children}</div>
-  </div>
-);
-
-const ProfileInfoRow = ({ label, value, icon }) => (
-  <div className="profile-info-row">
-    {icon && <i className={`fas ${icon} profile-info-icon`}></i>}
-    <div className="profile-info-content">
-      <span className="profile-info-label">{label}</span>
-      <span className="profile-info-value">{value}</span>
-    </div>
-  </div>
-);
-
 const Profile = () => {
-  const { user, updateUser, logout } = useAuth();
+  const { user, logout } = useAuth();
   const [loading, setLoading] = useState(true);
   const [profile, setProfile] = useState(null);
-  const [editName, setEditName] = useState(false);
-  const [nameInput, setNameInput] = useState('');
-  const [savingName, setSavingName] = useState(false);
-  const [showPasswordForm, setShowPasswordForm] = useState(false);
-  const [passwordForm, setPasswordForm] = useState({
+  const [editMode, setEditMode] = useState(false);
+  const [formData, setFormData] = useState({
+    name: '',
     currentPassword: '',
     newPassword: '',
     confirmPassword: ''
   });
-  const [savingPassword, setSavingPassword] = useState(false);
-  const [passwordErrors, setPasswordErrors] = useState({});
+  const [saving, setSaving] = useState(false);
+  const [showPasswordSection, setShowPasswordSection] = useState(false);
+  const [errors, setErrors] = useState({});
 
   useEffect(() => {
     fetchProfile();
@@ -66,103 +45,162 @@ const Profile = () => {
       const response = await authService.getProfile();
       if (response.data.success) {
         setProfile(response.data.user);
-        setNameInput(response.data.user.name);
+        setFormData(prev => ({ ...prev, name: response.data.user.name }));
       } else {
-        toast.error('Failed to load profile');
-        if (user) setProfile(user);
+        if (user) {
+          setProfile(user);
+          setFormData(prev => ({ ...prev, name: user.name }));
+        }
       }
     } catch (error) {
-      toast.error('Failed to load profile');
-      if (user) setProfile(user);
+      if (user) {
+        setProfile(user);
+        setFormData(prev => ({ ...prev, name: user.name }));
+      }
     } finally {
       setLoading(false);
     }
   };
 
-  const handleStartEditName = () => {
-    setNameInput(profile?.name || '');
-    setEditName(true);
-  };
-
-  const handleCancelEditName = () => {
-    setEditName(false);
-    setNameInput(profile?.name || '');
-  };
-
-  const handleSaveName = async () => {
-    const trimmed = nameInput.trim();
-    if (trimmed.length < 2) {
-      toast.error('Name must be at least 2 characters');
-      return;
+  const validateForm = () => {
+    const newErrors = {};
+    
+    if (editMode && !formData.name.trim()) {
+      newErrors.name = 'Name is required';
+    } else if (editMode && formData.name.trim().length < 2) {
+      newErrors.name = 'Name must be at least 2 characters';
     }
-    try {
-      setSavingName(true);
-      const response = await authService.updateProfile(trimmed);
-      if (response.data.success) {
-        setProfile(response.data.user);
-        updateUser(response.data.user);
-        setEditName(false);
-        toast.success('Name updated successfully');
-      } else {
-        toast.error(response.data.error?.message || 'Failed to update name');
+
+    if (showPasswordSection) {
+      if (!formData.currentPassword) {
+        newErrors.currentPassword = 'Current password is required';
       }
-    } catch (error) {
-      toast.error(error.response?.data?.error?.message || 'Failed to update name');
-    } finally {
-      setSavingName(false);
-    }
-  };
-
-  const validatePasswordForm = () => {
-    const errors = {};
-    if (!passwordForm.currentPassword) errors.currentPassword = 'Current password is required';
-    if (!passwordForm.newPassword) errors.newPassword = 'New password is required';
-    else if (passwordForm.newPassword.length < 8) {
-      errors.newPassword = 'Password must be at least 8 characters';
-    }
-    if (passwordForm.newPassword !== passwordForm.confirmPassword) {
-      errors.confirmPassword = 'Passwords do not match';
-    }
-    if (passwordForm.currentPassword && passwordForm.newPassword && passwordForm.currentPassword === passwordForm.newPassword) {
-      errors.newPassword = 'New password must be different from current';
-    }
-    setPasswordErrors(errors);
-    return Object.keys(errors).length === 0;
-  };
-
-  const handleChangePassword = async () => {
-    if (!validatePasswordForm()) return;
-    try {
-      setSavingPassword(true);
-      const response = await authService.changePassword(passwordForm.currentPassword, passwordForm.newPassword);
-      if (response.data.success) {
-        toast.success('Password changed successfully. Please log in with your new password.');
-        setShowPasswordForm(false);
-        setPasswordForm({ currentPassword: '', newPassword: '', confirmPassword: '' });
-        setPasswordErrors({});
-        logout();
-      } else {
-        toast.error(response.data.error?.message || 'Failed to change password');
+      if (!formData.newPassword) {
+        newErrors.newPassword = 'New password is required';
+      } else if (formData.newPassword.length < 8) {
+        newErrors.newPassword = 'Password must be at least 8 characters';
       }
-    } catch (error) {
-      toast.error(error.response?.data?.error?.message || 'Failed to change password');
-    } finally {
-      setSavingPassword(false);
+      if (formData.newPassword !== formData.confirmPassword) {
+        newErrors.confirmPassword = 'Passwords do not match';
+      }
+      if (formData.currentPassword === formData.newPassword) {
+        newErrors.newPassword = 'New password must be different from current password';
+      }
     }
+
+    setErrors(newErrors);
+    return Object.keys(newErrors).length === 0;
+  };
+
+  const handleSave = async () => {
+    if (!validateForm()) return;
+
+    try {
+      setSaving(true);
+      
+      if (editMode && formData.name !== profile.name) {
+        const response = await authService.updateProfile(formData.name.trim());
+        if (response.data.success) {
+          setProfile(response.data.user);
+          toast.success('Profile updated successfully');
+        } else {
+          toast.error(response.data.error?.message || 'Failed to update profile');
+          return;
+        }
+      }
+
+      if (showPasswordSection) {
+        const response = await authService.changePassword(formData.currentPassword, formData.newPassword);
+        if (response.data.success) {
+          toast.success('Password changed successfully. Please log in again.');
+          setTimeout(() => logout(), 2000);
+          return;
+        } else {
+          toast.error(response.data.error?.message || 'Failed to change password');
+          return;
+        }
+      }
+
+      setEditMode(false);
+      setShowPasswordSection(false);
+      setFormData(prev => ({
+        ...prev,
+        currentPassword: '',
+        newPassword: '',
+        confirmPassword: ''
+      }));
+      
+    } catch (error) {
+      toast.error(error.response?.data?.error?.message || 'Operation failed');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleCancel = () => {
+    setEditMode(false);
+    setShowPasswordSection(false);
+    setFormData({
+      name: profile?.name || '',
+      currentPassword: '',
+      newPassword: '',
+      confirmPassword: ''
+    });
+    setErrors({});
   };
 
   if (loading || !profile) {
-    return <LoadingSpinner text="Loading profile..." />;
+    return <LoadingSpinner text="Loading your profile..." />;
   }
 
   return (
     <div className="profile-page">
+      {/* Page Header */}
       <div className="page-header">
-        <h1 className="page-title">
-          <i className="fas fa-user-circle me-2"></i>
-          My Profile
-        </h1>
-        <p className="page-subtitle">Manage your account settings</p>
+        <div className="d-flex justify-content-between align-items-center">
+          <div>
+            <h1 className="page-title">Profile Settings</h1>
+            <p className="page-subtitle">Manage your account information and security settings</p>
+          </div>
+          {!editMode && !showPasswordSection && (
+            <div className="d-flex gap-2">
+              <button 
+                className="btn btn-outline-primary"
+                onClick={() => setEditMode(true)}
+              >
+                <i className="fas fa-edit"></i>
+                Edit Profile
+              </button>
+              <button 
+                className="btn btn-outline-primary"
+                onClick={() => setShowPasswordSection(true)}
+              >
+                <i className="fas fa-key"></i>
+                Change Password
+              </button>
+            </div>
+          )}
+          {(editMode || showPasswordSection) && (
+            <div className="d-flex gap-2">
+              <button 
+                className="btn btn-primary"
+                onClick={handleSave}
+                disabled={saving}
+              >
+                <i className="fas fa-save"></i>
+                {saving ? 'Saving...' : 'Save Changes'}
+              </button>
+              <button 
+                className="btn btn-outline-secondary"
+                onClick={handleCancel}
+                disabled={saving}
+              >
+                <i className="fas fa-times"></i>
+                Cancel
+              </button>
+            </div>
+          )}
+        </div>
       </div>
 
       {/* Profile Header Card */}
@@ -173,146 +211,203 @@ const Profile = () => {
             {profile.name.charAt(0).toUpperCase()}
           </div>
           <div className="profile-header-info">
-            {editName ? (
+            {editMode ? (
               <div className="profile-edit-name-form">
                 <input
                   type="text"
-                  className="form-control profile-name-input"
-                  value={nameInput}
-                  onChange={(e) => setNameInput(e.target.value)}
-                  placeholder="Your name"
-                  autoFocus
+                  className={`form-control profile-name-input ${errors.name ? 'is-invalid' : ''}`}
+                  value={formData.name}
+                  onChange={(e) => setFormData(prev => ({ ...prev, name: e.target.value }))}
+                  placeholder="Enter your name"
                 />
-                <div className="profile-edit-actions">
-                  <button
-                    className="btn btn-outline-primary btn-sm"
-                    onClick={handleCancelEditName}
-                    disabled={savingName}
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    className="btn btn-primary btn-sm"
-                    onClick={handleSaveName}
-                    disabled={savingName || nameInput.trim().length < 2}
-                  >
-                    {savingName ? 'Saving...' : 'Save'}
-                  </button>
-                </div>
+                {errors.name && <div className="invalid-feedback">{errors.name}</div>}
               </div>
             ) : (
-              <>
-                <h2 className="profile-display-name">{profile.name}</h2>
-                <button
-                  className="profile-edit-btn"
-                  onClick={handleStartEditName}
-                  title="Edit name"
-                >
-                  <i className="fas fa-pen"></i> Edit name
-                </button>
-              </>
+              <h2 className="profile-display-name">{profile.name}</h2>
             )}
-            <span className="profile-role-badge">{getRoleDisplayName(profile.role)}</span>
+            
+            <div className="profile-role-badge">
+              {getRoleDisplayName(profile.role)}
+            </div>
+            
             <p className="profile-email">
-              <i className="fas fa-envelope"></i> {profile.email}
+              <i className="fas fa-envelope"></i>
+              {profile.email}
             </p>
           </div>
         </div>
       </div>
 
+      {/* Content Grid */}
       <div className="profile-content-grid">
-        {/* Account Details */}
-        <ProfileSection title="Account Details" icon="fa-id-card">
-          <ProfileInfoRow label="User ID" value={`#${profile.id}`} icon="fa-hashtag" />
-          <ProfileInfoRow label="Name" value={profile.name} icon="fa-user" />
-          <ProfileInfoRow label="Email" value={profile.email} icon="fa-envelope" />
-          <ProfileInfoRow label="Role" value={getRoleDisplayName(profile.role)} icon="fa-user-tag" />
-          <ProfileInfoRow label="Member since" value={formatDate(profile.created_at)} icon="fa-calendar-plus" />
-          <ProfileInfoRow label="Last updated" value={formatDate(profile.updated_at)} icon="fa-clock" />
-        </ProfileSection>
-
-        {/* Security */}
-        <ProfileSection title="Security" icon="fa-shield-alt">
-          {showPasswordForm ? (
-            <div className="profile-password-form">
-              <div className="profile-form-group">
-                <label className="form-label">Current password</label>
-                <input
-                  type="password"
-                  className="form-control"
-                  placeholder="Enter current password"
-                  value={passwordForm.currentPassword}
-                  onChange={(e) => setPasswordForm((p) => ({ ...p, currentPassword: e.target.value }))}
-                  autoComplete="current-password"
-                />
-                {passwordErrors.currentPassword && (
-                  <span className="profile-field-error">{passwordErrors.currentPassword}</span>
-                )}
-              </div>
-              <div className="profile-form-group">
-                <label className="form-label">New password</label>
-                <input
-                  type="password"
-                  className="form-control"
-                  placeholder="At least 8 characters"
-                  value={passwordForm.newPassword}
-                  onChange={(e) => setPasswordForm((p) => ({ ...p, newPassword: e.target.value }))}
-                  autoComplete="new-password"
-                />
-                {passwordErrors.newPassword && (
-                  <span className="profile-field-error">{passwordErrors.newPassword}</span>
-                )}
-              </div>
-              <div className="profile-form-group">
-                <label className="form-label">Confirm new password</label>
-                <input
-                  type="password"
-                  className="form-control"
-                  placeholder="Confirm new password"
-                  value={passwordForm.confirmPassword}
-                  onChange={(e) => setPasswordForm((p) => ({ ...p, confirmPassword: e.target.value }))}
-                  autoComplete="new-password"
-                />
-                {passwordErrors.confirmPassword && (
-                  <span className="profile-field-error">{passwordErrors.confirmPassword}</span>
-                )}
-              </div>
-              <div className="profile-form-actions">
-                <button
-                  className="btn btn-outline-primary btn-sm"
-                  onClick={() => {
-                    setShowPasswordForm(false);
-                    setPasswordForm({ currentPassword: '', newPassword: '', confirmPassword: '' });
-                    setPasswordErrors({});
-                  }}
-                  disabled={savingPassword}
-                >
-                  Cancel
-                </button>
-                <button
-                  className="btn btn-primary btn-sm"
-                  onClick={handleChangePassword}
-                  disabled={savingPassword}
-                >
-                  {savingPassword ? 'Updating...' : 'Update password'}
-                </button>
-              </div>
+        {/* Account Information */}
+        <div className="profile-section">
+          <div className="profile-section-header">
+            <div className="profile-section-icon">
+              <i className="fas fa-user-circle"></i>
             </div>
-          ) : (
             <div>
-              <p className="profile-security-note">
-                <i className="fas fa-info-circle"></i>
-                Keep your account secure by using a strong, unique password.
-              </p>
-              <button
-                className="btn btn-primary btn-sm"
-                onClick={() => setShowPasswordForm(true)}
-              >
-                <i className="fas fa-key"></i> Change password
-              </button>
+              <h3 className="profile-section-title">Account Information</h3>
+              <small className="text-muted">Your basic account details</small>
             </div>
-          )}
-        </ProfileSection>
+          </div>
+          <div className="profile-section-body">
+            <div className="profile-info-row">
+              <div className="profile-info-icon">
+                <i className="fas fa-hashtag"></i>
+              </div>
+              <div className="profile-info-content">
+                <span className="profile-info-label">User ID</span>
+                <div className="profile-info-value">#{profile.id}</div>
+              </div>
+            </div>
+            <div className="profile-info-row">
+              <div className="profile-info-icon">
+                <i className="fas fa-user"></i>
+              </div>
+              <div className="profile-info-content">
+                <span className="profile-info-label">Full Name</span>
+                <div className="profile-info-value">{profile.name}</div>
+              </div>
+            </div>
+            <div className="profile-info-row">
+              <div className="profile-info-icon">
+                <i className="fas fa-envelope"></i>
+              </div>
+              <div className="profile-info-content">
+                <span className="profile-info-label">Email Address</span>
+                <div className="profile-info-value">{profile.email}</div>
+              </div>
+            </div>
+            <div className="profile-info-row">
+              <div className="profile-info-icon">
+                <i className="fas fa-user-tag"></i>
+              </div>
+              <div className="profile-info-content">
+                <span className="profile-info-label">Account Type</span>
+                <div className="profile-info-value">{getRoleDisplayName(profile.role)}</div>
+              </div>
+            </div>
+            <div className="profile-info-row">
+              <div className="profile-info-icon">
+                <i className="fas fa-calendar-plus"></i>
+              </div>
+              <div className="profile-info-content">
+                <span className="profile-info-label">Member Since</span>
+                <div className="profile-info-value">{formatDate(profile.created_at)}</div>
+              </div>
+            </div>
+            <div className="profile-info-row">
+              <div className="profile-info-icon">
+                <i className="fas fa-sync-alt"></i>
+              </div>
+              <div className="profile-info-content">
+                <span className="profile-info-label">Last Updated</span>
+                <div className="profile-info-value">{formatDate(profile.updated_at)}</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Security Settings */}
+        <div className="profile-section">
+          <div className="profile-section-header">
+            <div className="profile-section-icon">
+              <i className="fas fa-shield-alt"></i>
+            </div>
+            <div>
+              <h3 className="profile-section-title">Security Settings</h3>
+              <small className="text-muted">Manage your account security</small>
+            </div>
+          </div>
+          <div className="profile-section-body">
+            {showPasswordSection ? (
+              <div className="profile-password-form">
+                <div className="profile-form-group">
+                  <label className="form-label">
+                    <i className="fas fa-lock me-2"></i>
+                    Current Password
+                  </label>
+                  <input
+                    type="password"
+                    className={`form-control ${errors.currentPassword ? 'is-invalid' : ''}`}
+                    placeholder="Enter current password"
+                    value={formData.currentPassword}
+                    onChange={(e) => setFormData(prev => ({ ...prev, currentPassword: e.target.value }))}
+                  />
+                  {errors.currentPassword && <div className="invalid-feedback">{errors.currentPassword}</div>}
+                </div>
+                
+                <div className="profile-form-group">
+                  <label className="form-label">
+                    <i className="fas fa-key me-2"></i>
+                    New Password
+                  </label>
+                  <input
+                    type="password"
+                    className={`form-control ${errors.newPassword ? 'is-invalid' : ''}`}
+                    placeholder="Enter new password (min 8 characters)"
+                    value={formData.newPassword}
+                    onChange={(e) => setFormData(prev => ({ ...prev, newPassword: e.target.value }))}
+                  />
+                  {errors.newPassword && <div className="invalid-feedback">{errors.newPassword}</div>}
+                </div>
+                
+                <div className="profile-form-group">
+                  <label className="form-label">
+                    <i className="fas fa-check-circle me-2"></i>
+                    Confirm Password
+                  </label>
+                  <input
+                    type="password"
+                    className={`form-control ${errors.confirmPassword ? 'is-invalid' : ''}`}
+                    placeholder="Confirm new password"
+                    value={formData.confirmPassword}
+                    onChange={(e) => setFormData(prev => ({ ...prev, confirmPassword: e.target.value }))}
+                  />
+                  {errors.confirmPassword && <div className="invalid-feedback">{errors.confirmPassword}</div>}
+                </div>
+                
+                <div className="profile-security-note">
+                  <i className="fas fa-info-circle"></i>
+                  <span>You will be logged out after changing your password and need to log in again.</span>
+                </div>
+              </div>
+            ) : (
+              <div>
+                <div className="profile-info-row">
+                  <div className="profile-info-icon">
+                    <i className="fas fa-check-circle text-success"></i>
+                  </div>
+                  <div className="profile-info-content">
+                    <span className="profile-info-label">Password Protection</span>
+                    <div className="profile-info-value">Your account is secured with a strong password</div>
+                  </div>
+                </div>
+                
+                <div className="profile-info-row">
+                  <div className="profile-info-icon">
+                    <i className="fas fa-user-shield text-primary"></i>
+                  </div>
+                  <div className="profile-info-content">
+                    <span className="profile-info-label">Access Level</span>
+                    <div className="profile-info-value">{getRoleDisplayName(profile.role)} permissions</div>
+                  </div>
+                </div>
+                
+                <div className="profile-info-row">
+                  <div className="profile-info-icon">
+                    <i className="fas fa-history text-info"></i>
+                  </div>
+                  <div className="profile-info-content">
+                    <span className="profile-info-label">Activity Tracking</span>
+                    <div className="profile-info-value">All actions are securely logged</div>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
       </div>
     </div>
   );
